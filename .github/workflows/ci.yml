@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  commitlint:
+    name: Commit Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          configFile: .github/commitlint.config.mjs
+      - uses: wagoid/commitlint-github-action@v6
+
+  build:
+    name: Build focusflow_hyprland
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ pkg-config libsystemd-dev
+
+      - name: Configure and build
+        run: |
+          cmake -B build -DUSE_SYSTEMD=ON
+          cmake --build build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: focusflow_hyprland
+          path: build/focusflow_hyprland
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [commitlint, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: focusflow_hyprland
+          path: release-assets
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-assets/focusflow_hyprland
+          generate_release_notes: true
